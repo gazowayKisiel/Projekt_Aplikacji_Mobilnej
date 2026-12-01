@@ -5,11 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.example.co_ogladamy.api.RetrofitInstance
 import com.example.co_ogladamy.data.RoomRepository
 import com.example.co_ogladamy.model.Movie
+import com.example.co_ogladamy.model.RoomFilters
 import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 class MovieViewModel : ViewModel() {
     private val repository = RoomRepository()
@@ -37,21 +41,72 @@ class MovieViewModel : ViewModel() {
     private val shownMatchIds = mutableSetOf<String>()
     private var currentMatchIdsFromDb = emptyList<String>()
 
-    // Paginacja i filtrowanie po gatunku pokoju
     private var currentPage = 1
-    private var currentGenreId: Int? = null
+    private var currentFilters = RoomFilters()
     private var isFetchingMore = false
 
-    private fun fetchMovies(page: Int = 1, genreId: Int? = null) {
+    private fun fetchMovies(page: Int = 1, filters: RoomFilters = currentFilters) {
         if (isFetchingMore) return
         viewModelScope.launch {
             try {
                 isFetchingMore = true
                 if (page == 1) _isLoading.value = true
 
-                val response = RetrofitInstance.api.getMovies(genreId = genreId, page = page)
-                allMoviesBackup = allMoviesBackup + response.results
-                _movies.value = _movies.value + response.results
+                val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val todayCal = Calendar.getInstance()
+                val todayStr = dateFormat.format(todayCal.time)
+
+                var theatricalGte: String? = null
+                var theatricalLte: String? = null
+                var region: String? = null
+                var releaseType: String? = null
+                var primaryGte: String? = null
+                var primaryLte: String? = null
+
+                if (filters.inTheaters) {
+                    val pastCal = Calendar.getInstance().apply {
+                        add(Calendar.DAY_OF_YEAR, -60)
+                    }
+                    theatricalGte = dateFormat.format(pastCal.time)
+                    theatricalLte = todayStr
+                    region = "PL"
+                    releaseType = "3"
+                } else {
+                    when (filters.releaseEra) {
+                        "RECENT" -> primaryGte = "2022-01-01"
+                        "MODERN" -> {
+                            primaryGte = "2010-01-01"
+                            primaryLte = "2021-12-31"
+                        }
+                        "CLASSICS" -> primaryLte = "2009-12-31"
+                    }
+                }
+
+                val minVoteCount = when {
+                    filters.inTheaters -> 15
+                    filters.minRating > 0f || filters.sortBy == "vote_average.desc" -> 120
+                    else -> 25
+                }
+
+                val response = RetrofitInstance.api.getMovies(
+                    genreId = filters.genreId,
+                    page = page,
+                    sortBy = filters.sortBy,
+                    minRating = if (filters.minRating > 0f) filters.minRating else null,
+                    minVoteCount = minVoteCount,
+                    primaryReleaseDateGte = primaryGte,
+                    primaryReleaseDateLte = primaryLte,
+                    region = region,
+                    releaseType = releaseType,
+                    theatricalDateGte = theatricalGte,
+                    theatricalDateLte = theatricalLte
+                )
+
+                val newUniqueMovies = response.results.filter { newMovie ->
+                    allMoviesBackup.none { existing -> existing.id == newMovie.id }
+                }
+                allMoviesBackup = allMoviesBackup + newUniqueMovies
+                _movies.value = _movies.value + newUniqueMovies
 
                 if (currentMatchIdsFromDb.isNotEmpty()) {
                     processIncomingMatches(currentMatchIdsFromDb)
@@ -68,10 +123,8 @@ class MovieViewModel : ViewModel() {
     fun initRoom(code: String, uId: String) {
         if (this.roomCode == code && matchesListener != null) return
 
-        // 1. Odpinamy stare listenery z poprzedniego pokoju
         clearCurrentListeners()
 
-        // 2. Resetujemy stan pod nowy pokój
         this.roomCode = code
         this.userId = uId
         shownMatchIds.clear()
@@ -79,16 +132,14 @@ class MovieViewModel : ViewModel() {
         _matchedMovie.value = null
         _allMatches.value = emptyList()
 
-        // 3. Pobieramy gatunek przypisany do pokoju i ładujemy pierwszą stronę filmów
-        repository.getRoomGenre(code) { genreId ->
-            currentGenreId = genreId
+        repository.getRoomFilters(code) { filters ->
+            currentFilters = filters
             currentPage = 1
             allMoviesBackup = emptyList()
             _movies.value = emptyList()
-            fetchMovies(page = 1, genreId = genreId)
+            fetchMovies(page = 1, filters = filters)
         }
 
-        // 4. Podpinamy świeże listenery dla nowego pokoju
         votesListener = repository.listenToVotes(code)
         matchesListener = repository.listenToMatches(code) { matchIds ->
             processIncomingMatches(matchIds)
@@ -138,7 +189,7 @@ class MovieViewModel : ViewModel() {
     private fun checkAndLoadMoreMovies() {
         if (_movies.value.size <= 3 && !isFetchingMore) {
             currentPage++
-            fetchMovies(page = currentPage, genreId = currentGenreId)
+            fetchMovies(page = currentPage, filters = currentFilters)
         }
     }
 

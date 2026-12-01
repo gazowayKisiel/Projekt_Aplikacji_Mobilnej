@@ -14,17 +14,22 @@ interface MovieApi {
         @Query("with_genres") genreId: Int? = null,
         @Query("page") page: Int = 1,
         @Query("language") language: String = "pl-PL",
-        @Query("sort_by") sortBy: String = "popularity.desc"
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("vote_average.gte") minRating: Float? = null,
+        @Query("vote_count.gte") minVoteCount: Int? = null,
+        @Query("primary_release_date.gte") primaryReleaseDateGte: String? = null,
+        @Query("primary_release_date.lte") primaryReleaseDateLte: String? = null,
+        @Query("region") region: String? = null,
+        @Query("with_release_type") releaseType: String? = null,
+        @Query("release_date.gte") theatricalDateGte: String? = null,
+        @Query("release_date.lte") theatricalDateLte: String? = null
     ): MovieResponse
 }
 
 object RetrofitInstance {
     private const val BASE_URL = "https://api.themoviedb.org/3/"
-
-    // 1. TUTAJ WKLEJ SWÓJ WYGENEROWANY KLUCZ Z TMDB
     private const val API_KEY = "21735d847a6453e818b2f4b0e4752c53"
 
-    // 2. Interceptor - mechanizm, który automatycznie dokleja klucz do każdego zapytania
     private val requestInterceptor = Interceptor { chain ->
         val url = chain.request()
             .url
@@ -40,7 +45,6 @@ object RetrofitInstance {
         chain.proceed(request)
     }
 
-    // 3. Konfiguracja klienta z naszym interceptorem
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(requestInterceptor)
         .build()
@@ -48,7 +52,7 @@ object RetrofitInstance {
     val api: MovieApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(okHttpClient) // 4. KLUCZOWE: Podpinamy klienta do Retrofita!
+            .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(MovieApi::class.java)

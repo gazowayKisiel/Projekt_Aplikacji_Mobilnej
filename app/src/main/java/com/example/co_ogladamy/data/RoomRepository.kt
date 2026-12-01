@@ -1,5 +1,6 @@
 package com.example.co_ogladamy.data
 
+import com.example.co_ogladamy.model.RoomFilters
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -10,14 +11,15 @@ class RoomRepository {
         .getInstance("https://coogladamy-default-rtdb.europe-west1.firebasedatabase.app")
         .reference
 
-    fun createRoom(userId: String, username: String, genreId: Int?, onResult: (String?) -> Unit) {
+    fun createRoom(userId: String, username: String, filters: RoomFilters, onResult: (String?) -> Unit) {
         val roomCode = (10000..99999).random().toString()
         val roomData = mutableMapOf<String, Any>(
             "status" to "waiting",
-            "createdAt" to System.currentTimeMillis()
+            "createdAt" to System.currentTimeMillis(),
+            "filters" to filters
         )
-        if (genreId != null) {
-            roomData["genreId"] = genreId
+        if (filters.genreId != null) {
+            roomData["genreId"] = filters.genreId
         }
 
         database.child("rooms").child(roomCode).setValue(roomData)
@@ -55,7 +57,6 @@ class RoomRepository {
             })
     }
 
-    // POPRAWKA: Gość usuwa tylko siebie, Host usuwa cały pokój
     fun leaveRoom(roomCode: String, userId: String, isHost: Boolean) {
         if (isHost) {
             database.child("rooms").child(roomCode).removeValue()
@@ -64,7 +65,6 @@ class RoomRepository {
         }
     }
 
-    // NOWOŚĆ: Nasłuchiwanie listy uczestników w lobby na żywo
     fun listenToParticipants(roomCode: String, onParticipantsUpdated: (List<String>) -> Unit): ValueEventListener {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -77,13 +77,18 @@ class RoomRepository {
         return listener
     }
 
-    // NOWOŚĆ: Pobranie gatunku pokoju, żeby wszyscy mieli te same filmy
-    fun getRoomGenre(roomCode: String, onResult: (Int?) -> Unit) {
-        database.child("rooms").child(roomCode).child("genreId").get()
+    fun getRoomFilters(roomCode: String, onResult: (RoomFilters) -> Unit) {
+        database.child("rooms").child(roomCode).get()
             .addOnSuccessListener { snapshot ->
-                onResult(snapshot.getValue(Int::class.java))
+                val filters = snapshot.child("filters").getValue(RoomFilters::class.java)
+                if (filters != null) {
+                    onResult(filters)
+                } else {
+                    val legacyGenreId = snapshot.child("genreId").getValue(Int::class.java)
+                    onResult(RoomFilters(genreId = legacyGenreId))
+                }
             }
-            .addOnFailureListener { onResult(null) }
+            .addOnFailureListener { onResult(RoomFilters()) }
     }
 
     fun saveVote(roomCode: String, movieId: String, userId: String, isLike: Boolean) {
@@ -95,7 +100,6 @@ class RoomRepository {
             .setValue(isLike)
     }
 
-    // POPRAWKA: Sprawdzamy czy match już istnieje, zanim go zapiszemy (brak pętli zapisów)
     fun listenToVotes(roomCode: String): ValueEventListener {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -107,8 +111,6 @@ class RoomRepository {
 
                 for (movieSnapshot in votesSnapshot.children) {
                     val movieId = movieSnapshot.key ?: continue
-
-                    // Jeśli ten film jest już zapisany jako match, pomijamy go
                     if (matchesSnapshot.hasChild(movieId)) continue
 
                     var positiveVotes = 0.0
@@ -143,7 +145,6 @@ class RoomRepository {
         return listener
     }
 
-    // NOWOŚĆ: Czyste odpinanie starych listenerów przy zmianie pokoju
     fun removeListeners(
         roomCode: String,
         votesListener: ValueEventListener?,

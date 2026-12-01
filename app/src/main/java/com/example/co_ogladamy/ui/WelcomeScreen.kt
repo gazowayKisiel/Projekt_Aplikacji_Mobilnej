@@ -1,9 +1,16 @@
 package com.example.co_ogladamy.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -12,8 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.co_ogladamy.model.AVAILABLE_GENRES
-import com.example.co_ogladamy.model.UserProfile
+import com.example.co_ogladamy.model.*
 import com.example.co_ogladamy.viewmodel.AuthViewModel
 import com.example.co_ogladamy.viewmodel.RoomViewModel
 
@@ -25,15 +31,23 @@ fun WelcomeScreen(
 ) {
     var inputCode by remember { mutableStateOf("") }
     var showFriendsDialog by remember { mutableStateOf(false) }
+    var showAdvancedFilters by remember { mutableStateOf(false) }
 
     val statusMessage by roomViewModel.statusMessage.collectAsState()
     val isHost by roomViewModel.isHost.collectAsState()
     val shouldStart by roomViewModel.shouldStartMovies.collectAsState()
+    val participants by roomViewModel.participants.collectAsState()
+    val draftFilters by roomViewModel.draftFilters.collectAsState()
+    val activeRoomFilters by roomViewModel.activeRoomFilters.collectAsState()
 
     val userEmail by authViewModel.currentUserEmail.collectAsState()
     val friendsList by authViewModel.friendsList.collectAsState()
     val incomingInvite by authViewModel.incomingInvite.collectAsState()
     val authMessage by authViewModel.authMessage.collectAsState()
+
+    val displayName = remember(userEmail) {
+        userEmail.substringBefore("@").ifBlank { "Gracz" }
+    }
 
     LaunchedEffect(shouldStart) {
         if (shouldStart) {
@@ -41,7 +55,6 @@ fun WelcomeScreen(
         }
     }
 
-    // Okno dialogowe znajomych
     if (showFriendsDialog) {
         FriendsDialog(
             friends = friendsList,
@@ -56,7 +69,6 @@ fun WelcomeScreen(
         )
     }
 
-    // Popup z zaproszeniem do pokoju od znajomego
     if (incomingInvite != null && roomViewModel.currentRoomCode == null) {
         val (inviteCode, fromEmail) = incomingInvite!!
         AlertDialog(
@@ -66,7 +78,7 @@ fun WelcomeScreen(
             confirmButton = {
                 Button(onClick = {
                     authViewModel.clearInvite()
-                    roomViewModel.joinExistingRoom(inviteCode)
+                    roomViewModel.joinExistingRoom(inviteCode, displayName)
                 }) {
                     Text("Dołącz teraz")
                 }
@@ -82,7 +94,8 @@ fun WelcomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Górny pasek użytkownika i znajomych
@@ -109,44 +122,83 @@ fun WelcomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        Text("Co Oglądamy?", fontSize = 32.sp, color = MaterialTheme.colorScheme.primary)
-        Spacer(modifier = Modifier.height(32.dp))
+        Text(
+            text = "Co Oglądamy?",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         if (statusMessage != null) {
             Text(
                 text = statusMessage!!,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         if (roomViewModel.currentRoomCode != null) {
             // POCZEKALNIA POKOJU
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Ustawienia pokoju:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = activeRoomFilters.toReadableSummary(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+
+            if (participants.isNotEmpty()) {
+                LobbyParticipantsCard(participants = participants)
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             if (isHost) {
                 Button(
                     onClick = { roomViewModel.startRoom() },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp),
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
                 ) {
-                    Text("Rozpocznij losowanie!", fontSize = 20.sp)
+                    Text("Rozpocznij losowanie!", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
                     onClick = { showFriendsDialog = true },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Text("Zaproś znajomego z listy do tego pokoju")
                 }
             } else {
+                Spacer(modifier = Modifier.height(8.dp))
                 CircularProgressIndicator()
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text("Oczekiwanie na rozpoczęcie przez hosta...")
             }
 
@@ -159,37 +211,219 @@ fun WelcomeScreen(
                 Text("Opuść pokój")
             }
         } else {
-            // MENU GŁÓWNE TWORZENIA / DOŁĄCZANIA
-            Button(
-                onClick = { roomViewModel.createNewRoom() },
-                modifier = Modifier.fillMaxWidth()
+            // KARTA TWORZENIA NOWEGO POKOJU Z FILTRAMI
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                )
             ) {
-                Text("Stwórz nowy pokój")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "Nowy pokój",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 1. Wybór źródła: Wszystkie filmy vs Najnowsze w kinach
+                    Text(
+                        text = "Tryb repertuaru",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = !draftFilters.inTheaters,
+                            onClick = { roomViewModel.setInTheaters(false) },
+                            label = { Text("Wszystkie filmy") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = draftFilters.inTheaters,
+                            onClick = { roomViewModel.setInTheaters(true) },
+                            label = { Text("🎬 Teraz w kinach") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 2. Gatunek filmu
+                    Text(
+                        text = "Gatunek",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    GenreSelector(
+                        selectedGenreId = draftFilters.genreId,
+                        onGenreSelected = { roomViewModel.selectGenre(it) }
+                    )
+
+                    // 3. Przycisk rozwijania dodatkowych filtrów
+                    TextButton(
+                        onClick = { showAdvancedFilters = !showAdvancedFilters },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (showAdvancedFilters) "Ukryj dodatkowe filtry" else "Więcej filtrów (ocena, lata, sortowanie)",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = if (showAdvancedFilters) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showAdvancedFilters) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Minimalna ocena
+                            Text(
+                                text = "Minimalna ocena TMDB",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                items(RATING_OPTIONS) { rating ->
+                                    FilterChip(
+                                        selected = draftFilters.minRating == rating,
+                                        onClick = { roomViewModel.selectMinRating(rating) },
+                                        label = {
+                                            Text(
+                                                if (rating == 0f) "Dowolna"
+                                                else "⭐ ${String.format("%.1f", rating)}+"
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            // Lata produkcji (ukrywane w trybie "Teraz w kinach")
+                            if (!draftFilters.inTheaters) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Okres produkcji",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp)
+                                ) {
+                                    items(RELEASE_ERA_OPTIONS) { era ->
+                                        FilterChip(
+                                            selected = draftFilters.releaseEra == era.key,
+                                            onClick = { roomViewModel.selectReleaseEra(era.key) },
+                                            label = { Text(era.label) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Kolejność wyświetlania
+                            Text(
+                                text = "Sortowanie",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                SORT_OPTIONS.forEach { option ->
+                                    FilterChip(
+                                        selected = draftFilters.sortBy == option.key,
+                                        onClick = { roomViewModel.selectSortBy(option.key) },
+                                        label = { Text(option.label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { roomViewModel.createNewRoom(displayName) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = "Stwórz pokój",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
-            Text("lub", modifier = Modifier.padding(16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HorizontalDivider(modifier = Modifier.weight(1f))
+                Text(
+                    text = "  LUB DOŁĄCZ KODEM  ",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(modifier = Modifier.weight(1f))
+            }
 
+            // DOŁĄCZANIE DO ISTNIEJĄCEGO POKOJU
             OutlinedTextField(
                 value = inputCode,
                 onValueChange = { inputCode = it },
-                label = { Text("Wpisz kod pokoju") },
-                modifier = Modifier.fillMaxWidth()
+                label = { Text("Wpisz 5-cyfrowy kod pokoju") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Button(
-                onClick = { roomViewModel.joinExistingRoom(inputCode) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = inputCode.isNotEmpty()
+                onClick = { roomViewModel.joinExistingRoom(inputCode, displayName) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                enabled = inputCode.isNotBlank()
             ) {
-                Text("Dołącz")
+                Text("Dołącz do pokoju", fontWeight = FontWeight.SemiBold)
             }
         }
-
-        Spacer(modifier = Modifier.weight(1f))
     }
 }
+
 @Composable
 fun GenreSelector(
     selectedGenreId: Int?,
@@ -197,7 +431,9 @@ fun GenreSelector(
 ) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
     ) {
         items(AVAILABLE_GENRES) { genre ->
             FilterChip(
@@ -208,15 +444,20 @@ fun GenreSelector(
         }
     }
 }
+
 @Composable
 fun LobbyParticipantsCard(participants: List<String>) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = "Uczestnicy w pokoju (${participants.size}):",
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             participants.forEach { name ->
@@ -225,6 +466,7 @@ fun LobbyParticipantsCard(participants: List<String>) {
         }
     }
 }
+
 @Composable
 fun FriendsDialog(
     friends: List<UserProfile>,
@@ -250,7 +492,6 @@ fun FriendsDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // Pole dodawania nowego znajomego
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -295,7 +536,6 @@ fun FriendsDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f)
                                 )
-                                // Jeśli jesteśmy w pokoju, możemy jednym kliknięciem zaprosić znajomego
                                 if (currentRoomCode != null) {
                                     Button(
                                         onClick = { onInviteFriend(friend.uid, currentRoomCode) },

@@ -47,14 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.co_ogladamy.model.Movie
+import com.example.co_ogladamy.ui.theme.*
 import com.example.co_ogladamy.viewmodel.MovieViewModel
 import com.example.co_ogladamy.viewmodel.RoomViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val SwipeLikeColor = Color(0xFF22C55E)
-private val SwipePassColor = Color(0xFFEF4444)
+private val SwipeLikeColor = Color(0xFF10B981)
+private val SwipePassColor = Color(0xFFFF3B5C)
 
 @Composable
 fun MainScreen(
@@ -79,7 +80,7 @@ fun MainScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(CinemaBackground)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -92,23 +93,39 @@ fun MainScreen(
             OutlinedButton(
                 onClick = { roomViewModel.leaveCurrentRoom(onLeaveRoom) },
                 shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, CinemaBorder),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text("Wyjdź", fontWeight = FontWeight.Medium)
+                Text(
+                    text = "Wyjdź",
+                    fontWeight = FontWeight.Medium,
+                    color = CinemaTextSecondary
+                )
             }
 
             if (roomCode != null) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = CinemaSurfaceElevated,
+                    border = BorderStroke(1.dp, CinemaBorder)
                 ) {
-                    Text(
-                        text = "Pokój: $roomCode",
+                    Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Pokój ",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CinemaTextSecondary
+                        )
+                        Text(
+                            text = roomCode,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CinemaGold,
+                            letterSpacing = 1.sp
+                        )
+                    }
                 }
             }
 
@@ -125,7 +142,7 @@ fun MainScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Matche (${allMatches.size})",
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -142,41 +159,38 @@ fun MainScreen(
             when {
                 isLoading -> {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = CinemaPrimary)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Szukanie filmów...",
+                            text = "Ładowanie repertuaru...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = CinemaTextSecondary
                         )
                     }
                 }
                 movies.isEmpty() -> {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
+                        colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+                        border = BorderStroke(1.dp, CinemaBorder)
                     ) {
                         Column(
                             modifier = Modifier.padding(32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = "🎬",
-                                fontSize = 42.sp
-                            )
+                            Text(text = "🎬", fontSize = 42.sp)
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "Brak kolejnych filmów",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = CinemaTextPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Sprawdź swoje matche w prawym górnym rogu!",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = CinemaTextSecondary
                             )
                         }
                     }
@@ -196,11 +210,13 @@ fun MainScreen(
     matchedMovie?.let { movie ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissMatch() },
-            shape = RoundedCornerShape(24.dp),
+            containerColor = CinemaSurface,
+            shape = RoundedCornerShape(28.dp),
             title = {
                 Text(
                     text = "🎉 Mamy Match!",
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CinemaGold
                 )
             },
             text = {
@@ -214,7 +230,8 @@ fun MainScreen(
                             contentDescription = movie.title,
                             modifier = Modifier
                                 .height(240.dp)
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(2.dp, CinemaGold.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
                             contentScale = ContentScale.Crop
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -222,27 +239,29 @@ fun MainScreen(
                     Text(
                         text = movie.title,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CinemaTextPrimary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = CinemaGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, CinemaGold.copy(alpha = 0.5f))
                     ) {
                         Text(
                             text = "⭐ ${String.format("%.1f", movie.rating)}  •  ${movie.releaseYear}",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = FontWeight.Bold,
+                            color = CinemaGold
                         )
                     }
                     if (movie.genreNames.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = movie.genreNames.joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = CinemaTextSecondary
                         )
                     }
                 }
@@ -250,9 +269,10 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = { viewModel.dismissMatch() },
-                    shape = RoundedCornerShape(50)
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Gramy dalej!")
+                    Text("Gramy dalej!", fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -289,7 +309,6 @@ private fun SwipeableMovieDeck(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            // Karta w tle (kolejny film w kolejce)
             if (nextMovie != null) {
                 key(nextMovie.id) {
                     val scale = 0.93f + (0.07f * dragProgress)
@@ -312,7 +331,6 @@ private fun SwipeableMovieDeck(
                 }
             }
 
-            // Aktywna, wierzchnia karta z obsługą przeciągania
             key(topMovie.id) {
                 SwipeableTopCard(
                     movie = topMovie,
@@ -342,9 +360,9 @@ private fun SwipeableMovieDeck(
                 },
                 modifier = Modifier.size(66.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, SwipePassColor.copy(alpha = 0.6f)),
-                shadowElevation = 6.dp
+                color = CinemaSurfaceElevated,
+                border = BorderStroke(2.dp, SwipePassColor.copy(alpha = 0.65f)),
+                shadowElevation = 8.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -365,7 +383,7 @@ private fun SwipeableMovieDeck(
                 modifier = Modifier.size(66.dp),
                 shape = CircleShape,
                 color = SwipeLikeColor,
-                shadowElevation = 8.dp
+                shadowElevation = 10.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -511,12 +529,12 @@ private fun MovieCardContent(
     Card(
         modifier = Modifier
             .fillMaxSize()
-            .shadow(10.dp, RoundedCornerShape(24.dp)),
+            .shadow(14.dp, RoundedCornerShape(24.dp)),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF141418))
+        border = BorderStroke(1.dp, CinemaBorder),
+        colors = CardDefaults.cardColors(containerColor = CinemaSurface)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 1. Plakat na pełną wysokość karty
             if (!movie.posterUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = "https://image.tmdb.org/t/p/w500${movie.posterUrl}",
@@ -528,18 +546,18 @@ private fun MovieCardContent(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(CinemaSurfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Brak plakatu",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = CinemaTextSecondary
                     )
                 }
             }
 
-            // 2. Gradient poprawiający czytelność tekstu na dole plakatu (ciemniejszy po rozwinięciu opisu)
+            // Gradient poprawiający czytelność tekstu na dole plakatu
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -548,16 +566,16 @@ private fun MovieCardContent(
                             colors = if (isDescriptionExpanded) {
                                 listOf(
                                     Color.Black.copy(alpha = 0.25f),
-                                    Color.Black.copy(alpha = 0.55f),
-                                    Color.Black.copy(alpha = 0.90f),
-                                    Color.Black.copy(alpha = 0.98f)
+                                    Color.Black.copy(alpha = 0.60f),
+                                    CinemaBackground.copy(alpha = 0.94f),
+                                    CinemaBackground.copy(alpha = 0.99f)
                                 )
                             } else {
                                 listOf(
                                     Color.Black.copy(alpha = 0.15f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.75f),
-                                    Color.Black.copy(alpha = 0.96f)
+                                    CinemaBackground.copy(alpha = 0.80f),
+                                    CinemaBackground.copy(alpha = 0.98f)
                                 )
                             },
                             startY = 0f
@@ -565,7 +583,7 @@ private fun MovieCardContent(
                     )
             )
 
-            // 3. Stempel "OGLĄDAMY" (swipe w prawo)
+            // Stempel "OGLĄDAMY"
             if (likeAlpha > 0.02f) {
                 Box(
                     modifier = Modifier
@@ -573,7 +591,7 @@ private fun MovieCardContent(
                         .padding(24.dp)
                         .rotate(-14f)
                         .alpha(likeAlpha)
-                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                         .border(3.dp, SwipeLikeColor, RoundedCornerShape(12.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
@@ -587,7 +605,7 @@ private fun MovieCardContent(
                 }
             }
 
-            // 4. Stempel "POMIŃ" (swipe w lewo)
+            // Stempel "POMIŃ"
             if (passAlpha > 0.02f) {
                 Box(
                     modifier = Modifier
@@ -595,7 +613,7 @@ private fun MovieCardContent(
                         .padding(24.dp)
                         .rotate(14f)
                         .alpha(passAlpha)
-                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                         .border(3.dp, SwipePassColor, RoundedCornerShape(12.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
@@ -609,15 +627,15 @@ private fun MovieCardContent(
                 }
             }
 
-            // 5. Pływająca plakietka z oceną TMDB w prawym górnym rogu
+            // Plakietka z oceną TMDB w prawym górnym rogu
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(16.dp)
                     .alpha(1f - passAlpha),
                 shape = RoundedCornerShape(50),
-                color = Color.Black.copy(alpha = 0.68f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+                color = CinemaBackground.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, CinemaGold.copy(alpha = 0.5f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -626,7 +644,7 @@ private fun MovieCardContent(
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = null,
-                        tint = Color(0xFFFACC15),
+                        tint = CinemaGold,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -634,12 +652,12 @@ private fun MovieCardContent(
                         text = String.format("%.1f", movie.rating),
                         color = Color.White,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
 
-            // 6. Dolna sekcja: Tytuł, Rok produkcji, Gatunki oraz rozwijany i scrollowalny opis
+            // Dolna sekcja: Tytuł, Rok produkcji, Gatunki oraz rozwijany i scrollowalny opis
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -649,7 +667,7 @@ private fun MovieCardContent(
             ) {
                 Text(
                     text = movie.title,
-                    color = Color.White,
+                    color = CinemaTextPrimary,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,
@@ -658,7 +676,6 @@ private fun MovieCardContent(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Rok produkcji + plakietki gatunków filmu
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -669,7 +686,7 @@ private fun MovieCardContent(
                     if (movie.releaseYear.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            color = CinemaPrimary
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -695,13 +712,13 @@ private fun MovieCardContent(
                     movie.genreNames.forEach { genreName ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color.White.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                            color = CinemaSurfaceElevated.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, CinemaBorder)
                         ) {
                             Text(
                                 text = genreName,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                color = Color.White,
+                                color = CinemaTextPrimary,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium
                             )
@@ -714,12 +731,11 @@ private fun MovieCardContent(
                 val descriptionText = movie.description.ifBlank { "Brak opisu filmu." }
 
                 if (isDescriptionExpanded) {
-                    // Rozwinięty, scrollowalny kontener opisu
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        color = Color.Black.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                        color = CinemaSurface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, CinemaBorder)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Box(
@@ -730,7 +746,7 @@ private fun MovieCardContent(
                             ) {
                                 Text(
                                     text = descriptionText,
-                                    color = Color.White.copy(alpha = 0.92f),
+                                    color = CinemaTextPrimary.copy(alpha = 0.92f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     lineHeight = 20.sp
                                 )
@@ -748,21 +764,20 @@ private fun MovieCardContent(
                             ) {
                                 Text(
                                     text = "Zwiń opis",
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = CinemaGold,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowUp,
                                     contentDescription = "Zwiń opis",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = CinemaGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
                 } else {
-                    // Skrócony podgląd opisu z przyciskiem rozwinięcia
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -772,7 +787,7 @@ private fun MovieCardContent(
                     ) {
                         Text(
                             text = descriptionText,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = CinemaTextPrimary.copy(alpha = 0.85f),
                             style = MaterialTheme.typography.bodyMedium,
                             lineHeight = 20.sp,
                             maxLines = 2,
@@ -784,19 +799,17 @@ private fun MovieCardContent(
 
                         if (isDescriptionOverflowing) {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "Rozwiń opis",
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = CinemaGold,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
                                     contentDescription = "Rozwiń opis",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = CinemaGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -815,59 +828,75 @@ fun MatchesListDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = CinemaSurface,
         shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = "Wspólne dopasowania (${matches.size})",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = CinemaTextPrimary
             )
         },
         text = {
             if (matches.isEmpty()) {
-                Text("Jeszcze brak wspólnych filmów. Swipujcie dalej!")
+                Text(
+                    text = "Jeszcze brak wspólnych filmów. Swipujcie dalej!",
+                    color = CinemaTextSecondary
+                )
             } else {
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(matches) { movie ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = CinemaSurfaceElevated,
+                            border = BorderStroke(1.dp, CinemaBorder)
                         ) {
-                            if (!movie.posterUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = "https://image.tmdb.org/t/p/w200${movie.posterUrl}",
-                                    contentDescription = movie.title,
-                                    modifier = Modifier
-                                        .size(width = 44.dp, height = 64.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = movie.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "${movie.releaseYear}  •  ⭐ ${String.format("%.1f", movie.rating)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (movie.genreNames.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!movie.posterUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = "https://image.tmdb.org/t/p/w200${movie.posterUrl}",
+                                        contentDescription = movie.title,
+                                        modifier = Modifier
+                                            .size(width = 46.dp, height = 68.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = movie.genreNames.joinToString(", "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
+                                        text = movie.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CinemaTextPrimary,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "${movie.releaseYear}  •  ⭐ ${String.format("%.1f", movie.rating)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CinemaGold
+                                    )
+                                    if (movie.genreNames.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = movie.genreNames.joinToString(", "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CinemaTextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -877,7 +906,11 @@ fun MatchesListDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Zamknij", fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Zamknij",
+                    fontWeight = FontWeight.Bold,
+                    color = CinemaPrimary
+                )
             }
         }
     )

@@ -1,5 +1,7 @@
 package com.example.co_ogladamy.data
 
+import com.example.co_ogladamy.model.MatchHistoryItem
+import com.example.co_ogladamy.model.Movie
 import com.example.co_ogladamy.model.UserProfile
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.*
@@ -25,7 +27,6 @@ class AuthAndFriendsRepository {
                 if (task.isSuccessful) {
                     val uid = auth.currentUser?.uid ?: return@addOnCompleteListener
                     val userMap = mapOf("uid" to uid, "email" to cleanEmail)
-                    // Zapisujemy profil użytkownika w bazie, aby można go było wyszukać po e-mailu
                     database.child("users").child(uid).setValue(userMap)
                         .addOnSuccessListener { onResult(true, null) }
                         .addOnFailureListener { onResult(false, it.localizedMessage) }
@@ -49,7 +50,6 @@ class AuthAndFriendsRepository {
             return
         }
 
-        // Szukamy użytkownika o podanym adresie e-mail w gałęzi "users"
         database.child("users").orderByChild("email").equalTo(cleanEmail)
             .addListenerForSingleValueEvent(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
@@ -59,7 +59,6 @@ class AuthAndFriendsRepository {
                     }
                     for (userSnap in snapshot.children) {
                         val friendUid = userSnap.key ?: continue
-                        // Dodajemy relację obustronnie
                         database.child("users").child(myUid).child("friends").child(friendUid).setValue(cleanEmail)
                         database.child("users").child(friendUid).child("friends").child(myUid).setValue(myEmail)
                         onResult(true, "Dodano znajomego: $cleanEmail")
@@ -91,7 +90,6 @@ class AuthAndFriendsRepository {
         return listener
     }
 
-    // Wysyłanie zaproszenia do pokoju do znajomego
     fun sendRoomInvite(friendUid: String, roomCode: String) {
         val myEmail = currentUser?.email ?: "Znajomy"
         val inviteData = mapOf(
@@ -101,7 +99,6 @@ class AuthAndFriendsRepository {
         database.child("users").child(friendUid).child("roomInvite").setValue(inviteData)
     }
 
-    // Nasłuchiwanie czy ktoś zaprosił nas do pokoju
     fun listenToRoomInvite(onInviteReceived: (String?, String?) -> Unit): ValueEventListener? {
         val myUid = currentUser?.uid ?: return null
         val listener = object : ValueEventListener {
@@ -119,5 +116,48 @@ class AuthAndFriendsRepository {
     fun clearRoomInvite() {
         val myUid = currentUser?.uid ?: return
         database.child("users").child(myUid).child("roomInvite").removeValue()
+    }
+
+    fun saveMatchToHistory(movie: Movie, roomCode: String) {
+        val myUid = currentUser?.uid ?: return
+        val item = MatchHistoryItem(
+            movieId = movie.id,
+            title = movie.title,
+            posterUrl = movie.posterUrl,
+            rating = movie.rating,
+            releaseYear = movie.releaseYear,
+            genreNames = movie.genreNames,
+            matchedAt = System.currentTimeMillis(),
+            roomCode = roomCode
+        )
+        database.child("users")
+            .child(myUid)
+            .child("matchHistory")
+            .child(movie.id.toString())
+            .setValue(item)
+    }
+
+    fun listenToMatchHistory(onHistoryUpdated: (List<MatchHistoryItem>) -> Unit): ValueEventListener? {
+        val myUid = currentUser?.uid ?: return null
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val list = snapshot.children
+                    .mapNotNull { it.getValue(MatchHistoryItem::class.java) }
+                    .sortedByDescending { it.matchedAt }
+                onHistoryUpdated(list)
+            }
+            override fun onCancelled(error: DatabaseError) {}
+        }
+        database.child("users").child(myUid).child("matchHistory").addValueEventListener(listener)
+        return listener
+    }
+
+    fun removeMatchFromHistory(movieId: Int) {
+        val myUid = currentUser?.uid ?: return
+        database.child("users")
+            .child(myUid)
+            .child("matchHistory")
+            .child(movieId.toString())
+            .removeValue()
     }
 }

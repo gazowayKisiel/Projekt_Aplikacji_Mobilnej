@@ -2,6 +2,7 @@ package com.example.co_ogladamy.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.example.co_ogladamy.data.AuthAndFriendsRepository
+import com.example.co_ogladamy.model.MatchHistoryItem
 import com.example.co_ogladamy.model.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,9 +26,11 @@ class AuthViewModel : ViewModel() {
     private val _friendsList = MutableStateFlow<List<UserProfile>>(emptyList())
     val friendsList: StateFlow<List<UserProfile>> = _friendsList.asStateFlow()
 
-    // Para: (roomCode, fromEmail)
     private val _incomingInvite = MutableStateFlow<Pair<String, String>?>(null)
     val incomingInvite: StateFlow<Pair<String, String>?> = _incomingInvite.asStateFlow()
+
+    private val _matchHistory = MutableStateFlow<List<MatchHistoryItem>>(emptyList())
+    val matchHistory: StateFlow<List<MatchHistoryItem>> = _matchHistory.asStateFlow()
 
     init {
         if (_isLoggedIn.value) {
@@ -45,6 +48,9 @@ class AuthViewModel : ViewModel() {
             } else {
                 _incomingInvite.value = null
             }
+        }
+        repo.listenToMatchHistory { history ->
+            _matchHistory.value = history
         }
     }
 
@@ -88,6 +94,7 @@ class AuthViewModel : ViewModel() {
         _currentUserEmail.value = ""
         _friendsList.value = emptyList()
         _incomingInvite.value = null
+        _matchHistory.value = emptyList()
     }
 
     fun addFriend(email: String) {
@@ -100,6 +107,10 @@ class AuthViewModel : ViewModel() {
     fun inviteFriendToRoom(friendUid: String, roomCode: String) {
         repo.sendRoomInvite(friendUid, roomCode)
         _authMessage.value = "Wysłano zaproszenie do pokoju!"
+    }
+
+    fun removeMatchFromHistory(movieId: Int) {
+        repo.removeMatchFromHistory(movieId)
     }
 
     fun clearInvite() {

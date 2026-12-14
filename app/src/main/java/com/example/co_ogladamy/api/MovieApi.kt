@@ -1,11 +1,13 @@
 package com.example.co_ogladamy.api
 
 import com.example.co_ogladamy.model.MovieResponse
+import com.example.co_ogladamy.model.WatchProvidersResponse
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface MovieApi {
@@ -24,6 +26,11 @@ interface MovieApi {
         @Query("release_date.gte") theatricalDateGte: String? = null,
         @Query("release_date.lte") theatricalDateLte: String? = null
     ): MovieResponse
+
+    @GET("movie/{movie_id}/watch/providers")
+    suspend fun getWatchProviders(
+        @Path("movie_id") movieId: Int
+    ): WatchProvidersResponse
 }
 
 object RetrofitInstance {

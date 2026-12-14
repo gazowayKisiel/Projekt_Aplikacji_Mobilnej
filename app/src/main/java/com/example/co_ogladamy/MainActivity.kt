@@ -22,10 +22,8 @@ class MainActivity : ComponentActivity() {
                 val isLoggedIn by authViewModel.isLoggedIn.collectAsState()
 
                 if (!isLoggedIn) {
-                    // Jeśli użytkownik nie jest zalogowany -> Ekran Logowania/Rejestracji
                     AuthScreen(authViewModel = authViewModel)
                 } else {
-                    // Jeśli jest zalogowany -> Nawigacja między Poczekalnią a Ekranem Głównym
                     var currentScreen by remember { mutableStateOf("welcome") }
                     val movieViewModel: MovieViewModel = viewModel()
                     val roomViewModel: RoomViewModel = viewModel()
@@ -34,7 +32,8 @@ class MainActivity : ComponentActivity() {
                         "welcome" -> WelcomeScreen(
                             onNavigateToMain = { currentScreen = "main" },
                             roomViewModel = roomViewModel,
-                            authViewModel = authViewModel
+                            authViewModel = authViewModel,
+                            movieViewModel = movieViewModel
                         )
                         "main" -> MainScreen(
                             viewModel = movieViewModel,

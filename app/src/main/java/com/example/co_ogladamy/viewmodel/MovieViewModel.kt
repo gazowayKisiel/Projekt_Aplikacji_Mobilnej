@@ -3,7 +3,9 @@ package com.example.co_ogladamy.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.co_ogladamy.api.RetrofitInstance
+import com.example.co_ogladamy.data.AuthAndFriendsRepository
 import com.example.co_ogladamy.data.RoomRepository
+import com.example.co_ogladamy.model.CountryWatchProviders
 import com.example.co_ogladamy.model.Movie
 import com.example.co_ogladamy.model.RoomFilters
 import com.google.firebase.database.ValueEventListener
@@ -17,6 +19,7 @@ import java.util.Locale
 
 class MovieViewModel : ViewModel() {
     private val repository = RoomRepository()
+    private val authRepository = AuthAndFriendsRepository()
 
     private val _movies = MutableStateFlow<List<Movie>>(emptyList())
     val movies: StateFlow<List<Movie>> = _movies.asStateFlow()
@@ -38,12 +41,35 @@ class MovieViewModel : ViewModel() {
     private val _allMatches = MutableStateFlow<List<Movie>>(emptyList())
     val allMatches: StateFlow<List<Movie>> = _allMatches.asStateFlow()
 
+    private val _watchProviders = MutableStateFlow(emptyMap<Int, CountryWatchProviders?>())
+    val watchProviders = _watchProviders.asStateFlow()
+
+    private val loadingProviderIds = mutableSetOf<Int>()
+    private val savedHistoryIds = mutableSetOf<Int>()
+
     private val shownMatchIds = mutableSetOf<String>()
     private var currentMatchIdsFromDb = emptyList<String>()
 
     private var currentPage = 1
     private var currentFilters = RoomFilters()
     private var isFetchingMore = false
+
+    fun loadWatchProviders(movieId: Int) {
+        if (_watchProviders.value.containsKey(movieId) || loadingProviderIds.contains(movieId)) return
+
+        viewModelScope.launch {
+            loadingProviderIds.add(movieId)
+            try {
+                val response = RetrofitInstance.api.getWatchProviders(movieId)
+                val plProviders = response.results["PL"]
+                _watchProviders.value = _watchProviders.value + (movieId to plProviders)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                loadingProviderIds.remove(movieId)
+            }
+        }
+    }
 
     private fun fetchMovies(page: Int = 1, filters: RoomFilters = currentFilters) {
         if (isFetchingMore) return
@@ -128,6 +154,7 @@ class MovieViewModel : ViewModel() {
         this.roomCode = code
         this.userId = uId
         shownMatchIds.clear()
+        savedHistoryIds.clear()
         currentMatchIdsFromDb = emptyList()
         _matchedMovie.value = null
         _allMatches.value = emptyList()
@@ -154,6 +181,13 @@ class MovieViewModel : ViewModel() {
             allMoviesBackup.find { it.id.toString() == id }
         }
         _allMatches.value = matchedMoviesList
+
+        val code = roomCode ?: ""
+        matchedMoviesList.forEach { movie ->
+            if (savedHistoryIds.add(movie.id)) {
+                authRepository.saveMatchToHistory(movie, code)
+            }
+        }
 
         if (_matchedMovie.value == null) {
             showNextUnshownMatch(matchIds)

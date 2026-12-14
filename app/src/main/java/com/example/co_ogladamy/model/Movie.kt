@@ -111,3 +111,35 @@ data class RoomFilters(
         return if (parts.isEmpty()) "Wszystkie popularne filmy" else parts.joinToString(" • ")
     }
 }
+
+data class WatchProvidersResponse(
+    val id: Int = 0,
+    val results: Map<String, CountryWatchProviders> = emptyMap()
+)
+
+data class CountryWatchProviders(
+    val link: String? = null,
+    val flatrate: List<WatchProvider> = emptyList(),
+    val rent: List<WatchProvider> = emptyList(),
+    val buy: List<WatchProvider> = emptyList()
+)
+
+data class WatchProvider(
+    @SerializedName("provider_id")
+    val providerId: Int = 0,
+    @SerializedName("provider_name")
+    val providerName: String = "",
+    @SerializedName("logo_path")
+    val logoPath: String? = null
+)
+
+data class MatchHistoryItem(
+    val movieId: Int = 0,
+    val title: String = "",
+    val posterUrl: String? = null,
+    val rating: Double = 0.0,
+    val releaseYear: String = "",
+    val genreNames: List<String> = emptyList(),
+    val matchedAt: Long = 0L,
+    val roomCode: String = ""
+)

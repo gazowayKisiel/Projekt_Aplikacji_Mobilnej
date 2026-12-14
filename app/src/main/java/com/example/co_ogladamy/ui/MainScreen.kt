@@ -42,11 +42,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.co_ogladamy.model.CountryWatchProviders
 import com.example.co_ogladamy.model.Movie
+import com.example.co_ogladamy.model.WatchProvider
 import com.example.co_ogladamy.ui.theme.*
 import com.example.co_ogladamy.viewmodel.MovieViewModel
 import com.example.co_ogladamy.viewmodel.RoomViewModel
@@ -67,6 +70,7 @@ fun MainScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val matchedMovie by viewModel.matchedMovie.collectAsState()
     val allMatches by viewModel.allMatches.collectAsState()
+    val watchProviders by viewModel.watchProviders.collectAsState()
 
     var showMatchesDialog by remember { mutableStateOf(false) }
 
@@ -84,7 +88,6 @@ fun MainScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Górny pasek nawigacji pokoju
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -149,7 +152,6 @@ fun MainScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Główny obszar ze stosem kart do swipowania
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -198,6 +200,8 @@ fun MainScreen(
                 else -> {
                     SwipeableMovieDeck(
                         movies = movies,
+                        watchProviders = watchProviders,
+                        onLoadProviders = { viewModel.loadWatchProviders(it) },
                         onSwipeLeft = { movie -> viewModel.onSwipeLeft(movie) },
                         onSwipeRight = { movie -> viewModel.onSwipeRight(movie) }
                     )
@@ -206,8 +210,11 @@ fun MainScreen(
         }
     }
 
-    // Popup z nowym wspólnym matchem
     matchedMovie?.let { movie ->
+        LaunchedEffect(movie.id) {
+            viewModel.loadWatchProviders(movie.id)
+        }
+
         AlertDialog(
             onDismissRequest = { viewModel.dismissMatch() },
             containerColor = CinemaSurface,
@@ -229,7 +236,7 @@ fun MainScreen(
                             model = "https://image.tmdb.org/t/p/w500${movie.posterUrl}",
                             contentDescription = movie.title,
                             modifier = Modifier
-                                .height(240.dp)
+                                .height(220.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .border(2.dp, CinemaGold.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
                             contentScale = ContentScale.Crop
@@ -264,6 +271,12 @@ fun MainScreen(
                             color = CinemaTextSecondary
                         )
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    WatchProvidersSection(
+                        providers = watchProviders[movie.id],
+                        isLoaded = watchProviders.containsKey(movie.id),
+                        compact = false
+                    )
                 }
             },
             confirmButton = {
@@ -278,10 +291,11 @@ fun MainScreen(
         )
     }
 
-    // Lista wszystkich dotychczasowych dopasowań
     if (showMatchesDialog) {
         MatchesListDialog(
             matches = allMatches,
+            watchProviders = watchProviders,
+            onLoadProviders = { viewModel.loadWatchProviders(it) },
             onDismiss = { showMatchesDialog = false }
         )
     }
@@ -290,11 +304,18 @@ fun MainScreen(
 @Composable
 private fun SwipeableMovieDeck(
     movies: List<Movie>,
+    watchProviders: Map<Int, CountryWatchProviders?>,
+    onLoadProviders: (Int) -> Unit,
     onSwipeLeft: (Movie) -> Unit,
     onSwipeRight: (Movie) -> Unit
 ) {
     val topMovie = movies.first()
     val nextMovie = movies.getOrNull(1)
+
+    LaunchedEffect(topMovie.id, nextMovie?.id) {
+        onLoadProviders(topMovie.id)
+        nextMovie?.id?.let { onLoadProviders(it) }
+    }
 
     var buttonSwipeDirection by remember(topMovie.id) { mutableStateOf<Boolean?>(null) }
     var dragProgress by remember(topMovie.id) { mutableFloatStateOf(0f) }
@@ -324,6 +345,8 @@ private fun SwipeableMovieDeck(
                     ) {
                         MovieCardContent(
                             movie = nextMovie,
+                            providers = watchProviders[nextMovie.id],
+                            isProvidersLoaded = watchProviders.containsKey(nextMovie.id),
                             likeAlpha = 0f,
                             passAlpha = 0f
                         )
@@ -334,6 +357,8 @@ private fun SwipeableMovieDeck(
             key(topMovie.id) {
                 SwipeableTopCard(
                     movie = topMovie,
+                    providers = watchProviders[topMovie.id],
+                    isProvidersLoaded = watchProviders.containsKey(topMovie.id),
                     buttonSwipeDirection = buttonSwipeDirection,
                     onDragProgressChanged = { progress -> dragProgress = progress },
                     onSwipedLeft = { onSwipeLeft(topMovie) },
@@ -344,7 +369,6 @@ private fun SwipeableMovieDeck(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Dolne przyciski akcji
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -401,6 +425,8 @@ private fun SwipeableMovieDeck(
 @Composable
 private fun SwipeableTopCard(
     movie: Movie,
+    providers: CountryWatchProviders?,
+    isProvidersLoaded: Boolean,
     buttonSwipeDirection: Boolean?,
     onDragProgressChanged: (Float) -> Unit,
     onSwipedLeft: () -> Unit,
@@ -504,6 +530,8 @@ private fun SwipeableTopCard(
     ) {
         MovieCardContent(
             movie = movie,
+            providers = providers,
+            isProvidersLoaded = isProvidersLoaded,
             likeAlpha = likeAlpha,
             passAlpha = passAlpha
         )
@@ -513,6 +541,8 @@ private fun SwipeableTopCard(
 @Composable
 private fun MovieCardContent(
     movie: Movie,
+    providers: CountryWatchProviders?,
+    isProvidersLoaded: Boolean,
     likeAlpha: Float,
     passAlpha: Float
 ) {
@@ -557,7 +587,6 @@ private fun MovieCardContent(
                 }
             }
 
-            // Gradient poprawiający czytelność tekstu na dole plakatu
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -583,7 +612,6 @@ private fun MovieCardContent(
                     )
             )
 
-            // Stempel "OGLĄDAMY"
             if (likeAlpha > 0.02f) {
                 Box(
                     modifier = Modifier
@@ -605,7 +633,6 @@ private fun MovieCardContent(
                 }
             }
 
-            // Stempel "POMIŃ"
             if (passAlpha > 0.02f) {
                 Box(
                     modifier = Modifier
@@ -627,7 +654,6 @@ private fun MovieCardContent(
                 }
             }
 
-            // Plakietka z oceną TMDB w prawym górnym rogu
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -657,7 +683,6 @@ private fun MovieCardContent(
                 }
             }
 
-            // Dolna sekcja: Tytuł, Rok produkcji, Gatunki oraz rozwijany i scrollowalny opis
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -726,7 +751,15 @@ private fun MovieCardContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                WatchProvidersSection(
+                    providers = providers,
+                    isLoaded = isProvidersLoaded,
+                    compact = true
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 val descriptionText = movie.description.ifBlank { "Brak opisu filmu." }
 
@@ -822,8 +855,118 @@ private fun MovieCardContent(
 }
 
 @Composable
+fun WatchProvidersSection(
+    providers: CountryWatchProviders?,
+    isLoaded: Boolean,
+    compact: Boolean = false
+) {
+    if (!isLoaded) return
+
+    val flatrate = providers?.flatrate.orEmpty()
+    val rentOrBuy = (providers?.rent.orEmpty() + providers?.buy.orEmpty())
+        .distinctBy { it.providerId }
+
+    if (flatrate.isEmpty() && rentOrBuy.isEmpty()) {
+        if (!compact) {
+            Text(
+                text = "Brak informacji o dostępności VOD w Polsce",
+                style = MaterialTheme.typography.labelSmall,
+                color = CinemaTextSecondary
+            )
+        }
+        return
+    }
+
+    var selectedProvider by remember(providers) { mutableStateOf<WatchProvider?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (flatrate.isNotEmpty()) {
+            ProviderIconsRow(
+                label = if (compact) "VOD:" else "W abonamencie:",
+                providers = flatrate.take(6),
+                iconSize = if (compact) 24.dp else 30.dp,
+                selectedProviderId = selectedProvider?.providerId,
+                onProviderClick = { clicked ->
+                    selectedProvider = if (selectedProvider?.providerId == clicked.providerId) null else clicked
+                }
+            )
+        }
+        if (rentOrBuy.isNotEmpty() && (!compact || flatrate.isEmpty())) {
+            ProviderIconsRow(
+                label = if (compact) "Wypożycz:" else "Wypożycz / Kup:",
+                providers = rentOrBuy.take(6),
+                iconSize = if (compact) 24.dp else 30.dp,
+                selectedProviderId = selectedProvider?.providerId,
+                onProviderClick = { clicked ->
+                    selectedProvider = if (selectedProvider?.providerId == clicked.providerId) null else clicked
+                }
+            )
+        }
+
+        selectedProvider?.let { provider ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = CinemaSurfaceElevated.copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, CinemaGold.copy(alpha = 0.6f))
+            ) {
+                Text(
+                    text = provider.providerName,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CinemaGold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderIconsRow(
+    label: String,
+    providers: List<WatchProvider>,
+    iconSize: Dp,
+    selectedProviderId: Int?,
+    onProviderClick: (WatchProvider) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = CinemaTextSecondary
+        )
+        providers.forEach { provider ->
+            if (!provider.logoPath.isNullOrBlank()) {
+                val isSelected = provider.providerId == selectedProviderId
+                AsyncImage(
+                    model = "https://image.tmdb.org/t/p/w92${provider.logoPath}",
+                    contentDescription = provider.providerName,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(RoundedCornerShape(6.dp))
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) CinemaGold else CinemaBorder,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .clickable { onProviderClick(provider) },
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun MatchesListDialog(
     matches: List<Movie>,
+    watchProviders: Map<Int, CountryWatchProviders?>,
+    onLoadProviders: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -848,7 +991,11 @@ fun MatchesListDialog(
                     modifier = Modifier.heightIn(max = 380.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(matches) { movie ->
+                    items(matches, key = { it.id }) { movie ->
+                        LaunchedEffect(movie.id) {
+                            onLoadProviders(movie.id)
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = CinemaSurfaceElevated,
@@ -897,6 +1044,12 @@ fun MatchesListDialog(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    WatchProvidersSection(
+                                        providers = watchProviders[movie.id],
+                                        isLoaded = watchProviders.containsKey(movie.id),
+                                        compact = true
+                                    )
                                 }
                             }
                         }

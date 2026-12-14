@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
@@ -21,26 +23,35 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.co_ogladamy.model.*
 import com.example.co_ogladamy.ui.theme.*
 import com.example.co_ogladamy.viewmodel.AuthViewModel
+import com.example.co_ogladamy.viewmodel.MovieViewModel
 import com.example.co_ogladamy.viewmodel.RoomViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun WelcomeScreen(
     onNavigateToMain: () -> Unit,
     roomViewModel: RoomViewModel = viewModel(),
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel = viewModel(),
+    movieViewModel: MovieViewModel = viewModel()
 ) {
     var inputCode by remember { mutableStateOf("") }
     var showFriendsDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
     var showAdvancedFilters by remember { mutableStateOf(false) }
 
     val statusMessage by roomViewModel.statusMessage.collectAsState()
@@ -54,6 +65,8 @@ fun WelcomeScreen(
     val friendsList by authViewModel.friendsList.collectAsState()
     val incomingInvite by authViewModel.incomingInvite.collectAsState()
     val authMessage by authViewModel.authMessage.collectAsState()
+    val matchHistory by authViewModel.matchHistory.collectAsState()
+    val watchProviders by movieViewModel.watchProviders.collectAsState()
 
     val displayName = remember(userEmail) {
         userEmail.substringBefore("@").ifBlank { "Gracz" }
@@ -76,6 +89,16 @@ fun WelcomeScreen(
                 showFriendsDialog = false
                 authViewModel.clearMessage()
             }
+        )
+    }
+
+    if (showHistoryDialog) {
+        MatchHistoryDialog(
+            history = matchHistory,
+            watchProviders = watchProviders,
+            onLoadProviders = { movieViewModel.loadWatchProviders(it) },
+            onRemoveItem = { authViewModel.removeMatchFromHistory(it) },
+            onDismiss = { showHistoryDialog = false }
         )
     }
 
@@ -134,7 +157,6 @@ fun WelcomeScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Górny pasek profilu i znajomych
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -226,9 +248,55 @@ fun WelcomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Nagłówek aplikacji
+            // Przycisk historii matchów użytkownika
+            Surface(
+                onClick = { showHistoryDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = CinemaSurface,
+                border = BorderStroke(1.dp, CinemaGold.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = CinemaPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Historia Twoich matchów",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CinemaTextPrimary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = CinemaGold.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "${matchHistory.size}",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CinemaGold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Co Oglądamy?",
@@ -243,7 +311,6 @@ fun WelcomeScreen(
 
             val roomCode = roomViewModel.currentRoomCode
             if (roomCode != null) {
-                // POCZEKALNIA POKOJU (Karta stylizowana na bilet kinowy)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -404,7 +471,6 @@ fun WelcomeScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // KARTA TWORZENIA NOWEGO POKOJU
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -596,7 +662,6 @@ fun WelcomeScreen(
                     HorizontalDivider(modifier = Modifier.weight(1f), color = CinemaBorder)
                 }
 
-                // DOŁĄCZANIE DO ISTNIEJĄCEGO POKOJU
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -739,6 +804,140 @@ fun LobbyParticipantsCard(participants: List<String>) {
             }
         }
     }
+}
+
+@Composable
+fun MatchHistoryDialog(
+    history: List<MatchHistoryItem>,
+    watchProviders: Map<Int, CountryWatchProviders?>,
+    onLoadProviders: (Int) -> Unit,
+    onRemoveItem: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CinemaSurface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = "Historia matchów (${history.size})",
+                fontWeight = FontWeight.Bold,
+                color = CinemaTextPrimary
+            )
+        },
+        text = {
+            if (history.isEmpty()) {
+                Text(
+                    text = "Nie masz jeszcze żadnych zapisanych matchów. Zagraj ze znajomymi, a wybrane filmy pojawią się tutaj!",
+                    color = CinemaTextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(history, key = { it.movieId }) { item ->
+                        LaunchedEffect(item.movieId) {
+                            onLoadProviders(item.movieId)
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = CinemaSurfaceElevated,
+                            border = BorderStroke(1.dp, CinemaBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                if (!item.posterUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = "https://image.tmdb.org/t/p/w200${item.posterUrl}",
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .size(width = 50.dp, height = 74.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CinemaTextPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(
+                                            onClick = { onRemoveItem(item.movieId) },
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Usuń z historii",
+                                                tint = CinemaTextSecondary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                    Text(
+                                        text = "${item.releaseYear} • ⭐ ${String.format("%.1f", item.rating)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CinemaGold
+                                    )
+
+                                    if (item.matchedAt > 0L) {
+                                        Text(
+                                            text = "Match: ${dateFormat.format(Date(item.matchedAt))}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CinemaTextSecondary
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                    WatchProvidersSection(
+                                        providers = watchProviders[item.movieId],
+                                        isLoaded = watchProviders.containsKey(item.movieId),
+                                        compact = true
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Zamknij",
+                    fontWeight = FontWeight.Bold,
+                    color = CinemaPrimary
+                )
+            }
+        }
+    )
 }
 
 @Composable

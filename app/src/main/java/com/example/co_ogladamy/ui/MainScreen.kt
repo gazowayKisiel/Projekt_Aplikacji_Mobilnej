@@ -228,7 +228,10 @@ fun MainScreen(
             },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!movie.posterUrl.isNullOrBlank()) {
@@ -277,6 +280,29 @@ fun MainScreen(
                         isLoaded = watchProviders.containsKey(movie.id),
                         compact = false
                     )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = CinemaSurfaceElevated,
+                        border = BorderStroke(1.dp, CinemaBorder)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "Opis filmu",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = CinemaGold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = movie.description.ifBlank { "Brak opisu filmu." },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CinemaTextPrimary.copy(alpha = 0.9f),
+                                lineHeight = 19.sp
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -988,10 +1014,12 @@ fun MatchesListDialog(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 380.dp),
+                    modifier = Modifier.heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(matches, key = { it.id }) { movie ->
+                        var isExpanded by remember(movie.id) { mutableStateOf(false) }
+
                         LaunchedEffect(movie.id) {
                             onLoadProviders(movie.id)
                         }
@@ -1001,54 +1029,92 @@ fun MatchesListDialog(
                             color = CinemaSurfaceElevated,
                             border = BorderStroke(1.dp, CinemaBorder)
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(10.dp)
+                                    .animateContentSize()
                             ) {
-                                if (!movie.posterUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = "https://image.tmdb.org/t/p/w200${movie.posterUrl}",
-                                        contentDescription = movie.title,
-                                        modifier = Modifier
-                                            .size(width = 46.dp, height = 68.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = movie.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = CinemaTextPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "${movie.releaseYear}  •  ⭐ ${String.format("%.1f", movie.rating)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CinemaGold
-                                    )
-                                    if (movie.genreNames.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    if (!movie.posterUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = "https://image.tmdb.org/t/p/w200${movie.posterUrl}",
+                                            contentDescription = movie.title,
+                                            modifier = Modifier
+                                                .size(width = 46.dp, height = 68.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = movie.genreNames.joinToString(", "),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = CinemaTextSecondary,
-                                            maxLines = 1,
+                                            text = movie.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CinemaTextPrimary,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "${movie.releaseYear}  •  ⭐ ${String.format("%.1f", movie.rating)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = CinemaGold
+                                        )
+                                        if (movie.genreNames.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = movie.genreNames.joinToString(", "),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CinemaTextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        WatchProvidersSection(
+                                            providers = watchProviders[movie.id],
+                                            isLoaded = watchProviders.containsKey(movie.id),
+                                            compact = true
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    WatchProvidersSection(
-                                        providers = watchProviders[movie.id],
-                                        isLoaded = watchProviders.containsKey(movie.id),
-                                        compact = true
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { isExpanded = !isExpanded }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isExpanded) "Zwiń opis" else "Zobacz opis",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CinemaGold
+                                    )
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = CinemaGold,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                if (isExpanded) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = movie.description.ifBlank { "Brak opisu filmu." },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CinemaTextPrimary.copy(alpha = 0.88f),
+                                        lineHeight = 18.sp
                                     )
                                 }
                             }

@@ -1,8 +1,10 @@
 package com.example.co_ogladamy.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -250,7 +252,6 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Przycisk historii matchów użytkownika
             Surface(
                 onClick = { showHistoryDialog = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -842,6 +843,8 @@ fun MatchHistoryDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(history, key = { it.movieId }) { item ->
+                        var isExpanded by remember(item.movieId) { mutableStateOf(false) }
+
                         LaunchedEffect(item.movieId) {
                             onLoadProviders(item.movieId)
                         }
@@ -851,75 +854,113 @@ fun MatchHistoryDialog(
                             color = CinemaSurfaceElevated,
                             border = BorderStroke(1.dp, CinemaBorder)
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.Top
+                                    .padding(10.dp)
+                                    .animateContentSize()
                             ) {
-                                if (!item.posterUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = "https://image.tmdb.org/t/p/w200${item.posterUrl}",
-                                        contentDescription = item.title,
-                                        modifier = Modifier
-                                            .size(width = 50.dp, height = 74.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text(
-                                            text = item.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CinemaTextPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    if (!item.posterUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = "https://image.tmdb.org/t/p/w200${item.posterUrl}",
+                                            contentDescription = item.title,
+                                            modifier = Modifier
+                                                .size(width = 50.dp, height = 74.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop
                                         )
-                                        IconButton(
-                                            onClick = { onRemoveItem(item.movieId) },
-                                            modifier = Modifier.size(24.dp)
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.Top
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = "Usuń z historii",
-                                                tint = CinemaTextSecondary,
-                                                modifier = Modifier.size(16.dp)
+                                            Text(
+                                                text = item.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CinemaTextPrimary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(
+                                                onClick = { onRemoveItem(item.movieId) },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Usuń z historii",
+                                                    tint = CinemaTextSecondary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(2.dp))
+
+                                        Text(
+                                            text = "${item.releaseYear} • ⭐ ${String.format("%.1f", item.rating)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = CinemaGold
+                                        )
+
+                                        if (item.matchedAt > 0L) {
+                                            Text(
+                                                text = "Match: ${dateFormat.format(Date(item.matchedAt))}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CinemaTextSecondary
                                             )
                                         }
-                                    }
 
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                        Spacer(modifier = Modifier.height(6.dp))
 
-                                    Text(
-                                        text = "${item.releaseYear} • ⭐ ${String.format("%.1f", item.rating)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CinemaGold
-                                    )
-
-                                    if (item.matchedAt > 0L) {
-                                        Text(
-                                            text = "Match: ${dateFormat.format(Date(item.matchedAt))}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = CinemaTextSecondary
+                                        WatchProvidersSection(
+                                            providers = watchProviders[item.movieId],
+                                            isLoaded = watchProviders.containsKey(item.movieId),
+                                            compact = true
                                         )
                                     }
+                                }
 
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
 
-                                    WatchProvidersSection(
-                                        providers = watchProviders[item.movieId],
-                                        isLoaded = watchProviders.containsKey(item.movieId),
-                                        compact = true
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { isExpanded = !isExpanded }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isExpanded) "Zwiń opis" else "Zobacz opis",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CinemaGold
+                                    )
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = CinemaGold,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                if (isExpanded) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = item.description.ifBlank { "Brak opisu filmu." },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CinemaTextPrimary.copy(alpha = 0.88f),
+                                        lineHeight = 18.sp
                                     )
                                 }
                             }

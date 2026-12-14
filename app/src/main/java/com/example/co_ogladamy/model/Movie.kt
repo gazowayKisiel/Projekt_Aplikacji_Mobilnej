@@ -136,6 +136,7 @@ data class WatchProvider(
 data class MatchHistoryItem(
     val movieId: Int = 0,
     val title: String = "",
+    val description: String = "",
     val posterUrl: String? = null,
     val rating: Double = 0.0,
     val releaseYear: String = "",

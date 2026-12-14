@@ -123,6 +123,7 @@ class AuthAndFriendsRepository {
         val item = MatchHistoryItem(
             movieId = movie.id,
             title = movie.title,
+            description = movie.description,
             posterUrl = movie.posterUrl,
             rating = movie.rating,
             releaseYear = movie.releaseYear,
